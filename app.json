@@ -9,14 +9,21 @@
     "scheme": "sahiy-ai",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "uz.sahiy.ai"
+      "bundleIdentifier": "uz.sahiy.ai",
+      "infoPlist": {
+        "NSLocalNetworkUsageDescription": "Do'kondagi IP kameradan surat olish uchun mahalliy tarmoqqa ulanish kerak",
+        "NSAppTransportSecurity": {
+          "NSAllowsArbitraryLoads": true,
+          "NSAllowsLocalNetworking": true
+        }
+      }
     },
     "android": {
       "adaptiveIcon": {
         "backgroundColor": "#0A2937"
       },
       "package": "uz.sahiy.ai",
-      "permissions": ["CAMERA"]
+      "permissions": ["CAMERA", "RECORD_AUDIO", "INTERNET", "ACCESS_NETWORK_STATE"]
     },
     "web": {
       "favicon": "./assets/favicon.png"

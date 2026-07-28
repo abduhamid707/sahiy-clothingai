@@ -8,28 +8,25 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppStore } from '../src/store/useAppStore';
 import { generateLook, analyzeOutfitParts } from '../src/services/openai';
 import { getRecommendedProducts } from '../src/services/sahiyApi';
-import { GOLD, FASHION_STYLES_V2, FASHION_STYLES_3 } from '../src/constants/styles';
+import { GOLD, resolveStylePrompt } from '../src/constants/styles';
 import { GradientText } from '../src/components/GradientText';
 import { theme } from '../src/theme/designTokens';
+import { TKey, useT } from '../src/i18n';
 const { width, height } = Dimensions.get('window');
 
 const PHOTO_H = Math.min(height * 0.6, 620);
 
-const STEPS = [
-  { text: 'Rasm ko\'rib chiqilmoqda',     sub: 'Gavda va yuz shakli tahlil qilinmoqda' },
-  { text: 'O\'lchamlar aniqlanmoqda',     sub: 'Tana o\'lchamlari hisoblanmoqda' },
-  { text: 'Uslub tanlanmoqda',            sub: 'Ranglar va matolar belgilanmoqda' },
-  { text: 'Look yaratilmoqda',            sub: 'AI kiyimlarni joylashtiryapti' },
-  { text: 'Detallar moslashtirilmoqda',   sub: 'Har bir kiyim tekshirilmoqda' },
-  { text: 'Natija sayqallanmoqda',        sub: 'So\'nggi tuzatishlar kiritilmoqda' },
-  { text: 'Kiyimlar qidirilmoqda',        sub: 'Sahiydan o\'xshashlari topilmoqda' },
-  { text: 'Deyarli tayyor!',             sub: 'Bir zumda ko\'rasiz' },
-];
+const STEP_COUNT = 8;
+const STEP_KEYS = Array.from({ length: STEP_COUNT }, (_, i) => ({
+  text: `gen.step${i + 1}` as TKey,
+  sub: `gen.step${i + 1}sub` as TKey,
+}));
 
 export default function AIGenerationScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { userPhoto, selectedStyle, styleComplexityLevel, setCurrentLook } = useAppStore();
+  const t = useT();
+  const { userPhoto, selectedStyle, styleComplexityLevel, gender, setCurrentLook } = useAppStore();
   const [step, setStep] = useState(0);
   const [failed, setFailed] = useState(false);
   const [failReason, setFailReason] = useState<string | null>(null);
@@ -96,7 +93,7 @@ export default function AIGenerationScreen() {
 
     // Progress bar
     Animated.timing(progress, {
-      toValue: ((step + 1) / STEPS.length) * 100,
+      toValue: ((step + 1) / STEP_COUNT) * 100,
       duration: 700, easing: Easing.out(Easing.cubic), useNativeDriver: false,
     }).start();
   }, [step]);
@@ -109,20 +106,13 @@ export default function AIGenerationScreen() {
 
     try {
       advance(0);
-      let activePrompt = selectedStyle.prompt;
-      if (styleComplexityLevel === 'v2') {
-        const match = FASHION_STYLES_V2.find((s) => s.id === selectedStyle.id);
-        if (match) activePrompt = match.prompt;
-      } else if (styleComplexityLevel === 'v3') {
-        const match = FASHION_STYLES_3.find((s) => s.id === selectedStyle.id);
-        if (match) activePrompt = match.prompt;
-      }
-      const generatedImage = await generateLook(userPhoto, activePrompt);
+      const activePrompt = resolveStylePrompt(selectedStyle, styleComplexityLevel, gender);
+      const generatedImage = await generateLook(userPhoto, activePrompt, gender);
       clearInterval(timer);
       advance(4);
 
       const [extracted, products] = await Promise.all([
-        analyzeOutfitParts(generatedImage).then((p) => { advance(6); return p; }),
+        analyzeOutfitParts(generatedImage, gender).then((p) => { advance(6); return p; }),
         getRecommendedProducts(1, 12),
       ]);
 
@@ -142,11 +132,11 @@ export default function AIGenerationScreen() {
       clearInterval(timer);
       const msg = String(e?.message || '');
       if (msg.includes('OPENAI_BILLING_LIMIT') || msg.includes('OPENAI_QUOTA')) {
-        setFailReason('OpenAI limiti tugadi. platform.openai.com → Settings → Limits da oshiring.');
+        setFailReason(t('gen.errBilling'));
       } else if (msg.includes('OPENAI_ERROR:401')) {
-        setFailReason('OpenAI API kaliti noto\'g\'ri. .env faylini tekshiring.');
+        setFailReason(t('gen.errKey'));
       } else {
-        setFailReason('Rasm yaratishda muammo chiqdi. Keyinroq qayta urining.');
+        setFailReason(t('gen.errGeneric'));
       }
       setFailed(true);
       await new Promise((r) => setTimeout(r, 4000));
@@ -164,8 +154,8 @@ export default function AIGenerationScreen() {
   const progressWidth = progress.interpolate({
     inputRange: [0, 100], outputRange: ['0%', '100%'],
   });
-  const displayPercent = Math.round(((step + 1) / STEPS.length) * 100);
-  const currentStep = STEPS[step];
+  const displayPercent = Math.round(((step + 1) / STEP_COUNT) * 100);
+  const currentStep = STEP_KEYS[step];
 
   return (
     <Animated.View style={[styles.container, { opacity: fadeIn }]}>
@@ -214,7 +204,7 @@ export default function AIGenerationScreen() {
         {/* Top Section: Style Badge & Spinning Ring */}
         <View style={styles.topRow}>
           <View style={styles.styleBadge}>
-            <Text style={styles.styleBadgeLabel}>Uslub</Text>
+            <Text style={styles.styleBadgeLabel}>{t('gen.styleLabel')}</Text>
             <GradientText style={styles.styleBadgeName} width={180}>
               {selectedStyle?.name ?? ''}
             </GradientText>
@@ -231,10 +221,10 @@ export default function AIGenerationScreen() {
           {/* Current Step Text */}
           <Animated.View style={[styles.stepTextContainer, { opacity: stepFade }]}>
             <Text style={styles.stepTxt} numberOfLines={2}>
-              {failed ? 'Xatolik yuz berdi' : currentStep.text}
+              {failed ? t('gen.error') : t(currentStep.text)}
             </Text>
             {!failed && (
-              <Text style={styles.stepSubTxt}>{currentStep.sub}</Text>
+              <Text style={styles.stepSubTxt}>{t(currentStep.sub)}</Text>
             )}
             {failed && failReason && (
               <Text style={styles.errorTxt}>{failReason}</Text>
@@ -265,7 +255,7 @@ export default function AIGenerationScreen() {
 
           {/* 8 Step dots */}
           <View style={styles.dotsRow}>
-            {STEPS.map((_, i) => {
+            {STEP_KEYS.map((_, i) => {
               const done = i < step;
               const cur  = i === step;
               return (
@@ -273,7 +263,7 @@ export default function AIGenerationScreen() {
                   <View style={[styles.dot, done && styles.dotDone, cur && styles.dotCur]}>
                     {done && <Text style={styles.dotCheck}>✓</Text>}
                   </View>
-                  {i < STEPS.length - 1 && (
+                  {i < STEP_COUNT - 1 && (
                     <View style={[styles.dotLine, done && styles.dotLineDone]} />
                   )}
                 </View>
@@ -284,10 +274,10 @@ export default function AIGenerationScreen() {
           {/* Footer */}
           <View style={styles.footerRow}>
             <GradientText style={styles.counterTxt} width={80}>
-              {`${step + 1} / ${STEPS.length}`}
+              {`${step + 1} / ${STEP_COUNT}`}
             </GradientText>
             <Animated.Text style={[styles.stepNameTxt, { opacity: stepFade }]} numberOfLines={1}>
-              {failed ? 'Xatolik' : currentStep.text}
+              {failed ? t('gen.errorShort') : t(currentStep.text)}
             </Animated.Text>
           </View>
         </View>

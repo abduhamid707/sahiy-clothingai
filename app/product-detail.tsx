@@ -6,9 +6,11 @@ import { LinearGradient } from 'expo-linear-gradient';
 import QRCode from 'react-native-qrcode-svg';
 import { useAppStore } from '../src/store/useAppStore';
 import { getProductUrl } from '../src/services/sahiyApi';
-import { translateProductsToUzbek } from '../src/services/translate';
+import { translateProducts } from '../src/services/translate';
 import { GOLD } from '../src/constants/styles';
+import { fmtPrice } from '../src/constants/format';
 import { GradientText } from '../src/components/GradientText';
+import { useLang, useT } from '../src/i18n';
 
 const { width } = Dimensions.get('window');
 
@@ -16,13 +18,15 @@ export default function ProductDetailScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { selectedProduct } = useAppStore();
+  const t = useT();
+  const lang = useLang();
   const [displayName, setDisplayName] = useState(selectedProduct?.name ?? '');
 
   useEffect(() => {
     if (!selectedProduct) return;
     setDisplayName(selectedProduct.name);
-    translateProductsToUzbek([selectedProduct]).then(([p]) => setDisplayName(p.name));
-  }, [selectedProduct?.id]);
+    translateProducts([selectedProduct]).then(([p]) => setDisplayName(p.name));
+  }, [selectedProduct?.id, lang]);
 
   if (!selectedProduct) {
     return (
@@ -31,9 +35,9 @@ export default function ProductDetailScreen() {
           <View style={styles.emptyIcon}>
             <Text style={{ fontSize: 32 }}>📦</Text>
           </View>
-          <Text style={styles.emptyText}>Mahsulot topilmadi</Text>
+          <Text style={styles.emptyText}>{t('product.notFound')}</Text>
           <TouchableOpacity onPress={() => router.back()} style={styles.emptyBtn}>
-            <GradientText style={styles.emptyLink} width={120}>Orqaga qaytish</GradientText>
+            <GradientText style={styles.emptyLink} width={150}>{t('product.goBack')}</GradientText>
           </TouchableOpacity>
         </View>
       </View>
@@ -62,10 +66,10 @@ export default function ProductDetailScreen() {
 
         <View style={styles.info}>
           <Text style={styles.name}>{displayName}</Text>
-          {selectedProduct.price && (
+          {fmtPrice(selectedProduct.price) && (
             <View style={styles.priceRow}>
-              <GradientText style={styles.price} width={160}>
-                {`${Number(selectedProduct.price).toLocaleString()} so'm`}
+              <GradientText style={styles.price} width={200}>
+                {fmtPrice(selectedProduct.price) as string}
               </GradientText>
             </View>
           )}
@@ -92,17 +96,15 @@ export default function ProductDetailScreen() {
               </View>
             </View>
 
-            <Text style={styles.mainQrTitle}>Skanerlang va sotib oling</Text>
-            <Text style={styles.mainQrSub}>
-              QR kodni telefon kamerasi bilan skanerlang —{'\n'}mahsulot Sahiy ilovasida ochiladi
-            </Text>
+            <Text style={styles.mainQrTitle}>{t('product.scanAndBuy')}</Text>
+            <Text style={styles.mainQrSub}>{t('product.scanSub')}</Text>
 
             <View style={styles.stepsRow}>
-              <StepItem num="1" text="QR skanerlang" />
+              <StepItem num="1" text={t('product.step1')} />
               <View style={styles.stepLine} />
-              <StepItem num="2" text="Ilova ochiladi" />
+              <StepItem num="2" text={t('product.step2')} />
               <View style={styles.stepLine} />
-              <StepItem num="3" text="Buyurtma bering" />
+              <StepItem num="3" text={t('product.step3')} />
             </View>
           </View>
         </View>
@@ -110,8 +112,8 @@ export default function ProductDetailScreen() {
         <View style={styles.appSection}>
           <View style={styles.appCard}>
             <View style={styles.appLeft}>
-              <Text style={styles.appTitle}>Sahiy ilovasi yo'qmi?</Text>
-              <Text style={styles.appSub}>Yuklab oling va minglab{'\n'}mahsulotlarni ko'ring</Text>
+              <Text style={styles.appTitle}>{t('product.noApp')}</Text>
+              <Text style={styles.appSub}>{t('product.noAppSub')}</Text>
             </View>
             <View style={styles.appQr}>
               <QRCode value="https://sahiy.uz/app" size={52} backgroundColor="#fff" color="#0A2937" />
@@ -121,7 +123,7 @@ export default function ProductDetailScreen() {
 
         <View style={[styles.footer, { paddingBottom: insets.bottom + 24 }]}>
           <TouchableOpacity style={styles.backToResults} onPress={() => router.back()} activeOpacity={0.85}>
-            <Text style={styles.backToResultsText}>← Natijaga qaytish</Text>
+            <Text style={styles.backToResultsText}>← {t('product.backToResults')}</Text>
           </TouchableOpacity>
         </View>
       </ScrollView>

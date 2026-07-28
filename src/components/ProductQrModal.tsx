@@ -8,6 +8,7 @@ import { getProductUrl } from '../services/sahiyApi';
 import { GOLD } from '../constants/styles';
 import { fmtPrice } from '../constants/format';
 import { GradientText } from './GradientText';
+import { useT } from '../i18n';
 
 const { width } = Dimensions.get('window');
 const QR_SIZE = Math.min(200, width - 132);
@@ -24,6 +25,7 @@ export function ProductQrModal({
   onClose: () => void;
 }) {
   const insets = useSafeAreaInsets();
+  const t = useT();
   const [activeProduct, setActiveProduct] = useState<Product | null>(null);
 
   // Sync state with selected product on open
@@ -40,7 +42,7 @@ export function ProductQrModal({
 
   // Filter out duplicates if any, ensuring activeProduct is always included
   const displayProducts = products.length > 0 
-    ? products.filter((p, index, self) => self.findIndex(t => t.id === p.id) === index)
+    ? products.filter((p, index, self) => self.findIndex(other => other.id === p.id) === index)
     : [activeProduct];
 
   return (
@@ -48,8 +50,8 @@ export function ProductQrModal({
       <View style={[styles.screen, { paddingTop: insets.top + 8, paddingBottom: insets.bottom + 10 }]}>
         <View style={styles.header}>
           <View>
-            <Text style={styles.headerTitle}>Mahsulotlar katalogi</Text>
-            <Text style={styles.headerSub}>Sahiy orqali barchasini xarid qiling</Text>
+            <Text style={styles.headerTitle}>{t('qr.catalog')}</Text>
+            <Text style={styles.headerSub}>{t('qr.catalogSub')}</Text>
           </View>
           <Pressable style={styles.closeBtn} onPress={onClose} hitSlop={12}>
             <Text style={styles.closeTxt}>✕</Text>
@@ -73,7 +75,7 @@ export function ProductQrModal({
             colors={[`${GOLD.mid}12`, `${GOLD.mid}04`, 'transparent']}
             style={StyleSheet.absoluteFillObject}
           />
-          <Text style={styles.qrLabel}>TANLANGAN MAHSULOT QR KODI</Text>
+          <Text style={styles.qrLabel}>{t('qr.label')}</Text>
           <LinearGradient
             colors={GOLD.premiumGradient}
             locations={GOLD.btnLocations}
@@ -88,14 +90,14 @@ export function ProductQrModal({
               />
             </View>
           </LinearGradient>
-          <Text style={styles.qrTitle}>Ushbu kiyimni xarid qilish</Text>
-          <Text style={styles.qrSub}>Telefoningiz kamerasi yordamida QR kodni skanerlang</Text>
+          <Text style={styles.qrTitle}>{t('qr.title')}</Text>
+          <Text style={styles.qrSub}>{t('qr.sub')}</Text>
         </View>
 
         {/* Horizontal product selector list (if multiple products are available) */}
         {displayProducts.length > 1 && (
           <View style={styles.selectorWrapper}>
-            <Text style={styles.selectorLabel}>Barcha tavsiya etilgan kiyimlar ({displayProducts.length}):</Text>
+            <Text style={styles.selectorLabel}>{t('qr.allItems', { count: displayProducts.length })}</Text>
             <ScrollView 
               horizontal 
               showsHorizontalScrollIndicator={false} 
@@ -113,7 +115,7 @@ export function ProductQrModal({
                   >
                     <Image source={{ uri: p.image }} style={styles.carouselImg} resizeMode="cover" />
                     <Text style={[styles.carouselPrice, isActive && styles.carouselPriceActive]} numberOfLines={1}>
-                      {pPrice || 'Batafsil'}
+                      {pPrice || t('qr.details')}
                     </Text>
                     {isActive && (
                       <View style={styles.activeDot} />

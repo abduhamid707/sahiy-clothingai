@@ -11,6 +11,7 @@ import { useAppStore } from '../src/store/useAppStore';
 import { FASHION_STYLES, GOLD } from '../src/constants/styles';
 import { Style } from '../src/types';
 import { GradientText } from '../src/components/GradientText';
+import { TKey, useT } from '../src/i18n';
 
 const { width, height } = Dimensions.get('window');
 const PAGE_PAD = 16;
@@ -24,38 +25,47 @@ const STYLE_CONFIG: Record<string, {
   accent: string;
   icon: IoniconsName;
   image: any;
+  imageFemale: any;
 }> = {
   classic: {
     accent: '#55B9F3', icon: 'shirt-outline',
     image: require('../assets/styles/classic.jpg'),
+    imageFemale: require('../assets/styles/women/classic.jpg'),
   },
   'old-money': {
     accent: '#E3A74E', icon: 'diamond-outline',
     image: require('../assets/styles/oldmoney.jpg'),
+    imageFemale: require('../assets/styles/women/oldmoney.jpg'),
   },
   'smart-casual': {
     accent: '#5CB4EA', icon: 'briefcase-outline',
     image: require('../assets/styles/smartcasual.jpg'),
+    imageFemale: require('../assets/styles/women/smartcasual.jpg'),
   },
   travel: {
     accent: '#56C995', icon: 'airplane-outline',
     image: require('../assets/styles/travvel.jpg'),
+    imageFemale: require('../assets/styles/women/travel.jpg'),
   },
   summer: {
     accent: '#F5A23E', icon: 'sunny-outline',
     image: require('../assets/styles/summer.jpg'),
+    imageFemale: require('../assets/styles/women/summer.jpg'),
   },
   streetwear: {
     accent: '#9D5BE8', icon: 'layers-outline',
     image: require('../assets/styles/streetwear.jpg'),
+    imageFemale: require('../assets/styles/women/streetwear.jpg'),
   },
   elegant: {
     accent: '#D45698', icon: 'sparkles-outline',
     image: require('../assets/styles/elegant.jpg'),
+    imageFemale: require('../assets/styles/women/elegant.jpg'),
   },
   minimal: {
     accent: '#9999BB', icon: 'remove-outline',
     image: require('../assets/styles/minimal.jpg'),
+    imageFemale: require('../assets/styles/women/minimal.jpg'),
   },
 };
 
@@ -65,8 +75,10 @@ const PRESS_SPRING = { speed: 55, bounciness: 3, useNativeDriver: true } as cons
 export default function StyleSelectionScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const t = useT();
   const setSelectedStyle = useAppStore((state) => state.setSelectedStyle);
   const userPhoto = useAppStore((state) => state.userPhoto);
+  const gender = useAppStore((state) => state.gender);
   const styleComplexityLevel = useAppStore((state) => state.styleComplexityLevel);
   const setStyleComplexityLevel = useAppStore((state) => state.setStyleComplexityLevel);
   const headerFade = useRef(new Animated.Value(0)).current;
@@ -110,7 +122,7 @@ export default function StyleSelectionScreen() {
             <Pressable style={styles.fsModalClose} onPress={() => setPhotoOpen(false)}>
               <Ionicons name="chevron-back" size={22} color="#FFFFFF" />
             </Pressable>
-            <Text style={styles.fsPhotoTitle}>Sizning rasmingiz</Text>
+            <Text style={styles.fsPhotoTitle}>{t('styleSel.yourPhoto')}</Text>
             <View style={{ width: 44 }} />
           </View>
 
@@ -121,7 +133,7 @@ export default function StyleSelectionScreen() {
           <View style={styles.fsPhotoFooter}>
             <Pressable style={styles.fsRetakeBtn} onPress={retakePhoto}>
               <Ionicons name="camera-reverse-outline" size={22} color="#071925" />
-              <Text style={styles.fsRetakeText}>Qayta suratga olish</Text>
+              <Text style={styles.fsRetakeText}>{t('styleSel.retakePhoto')}</Text>
             </Pressable>
           </View>
         </View>
@@ -133,19 +145,19 @@ export default function StyleSelectionScreen() {
           style={({ pressed }) => [styles.circleBtn, pressed && styles.pressed]}
           hitSlop={10}
           accessibilityRole="button"
-          accessibilityLabel="Orqaga"
+          accessibilityLabel={t('common.back')}
         >
           <Ionicons name="chevron-back" size={22} color="#FFFFFF" />
         </Pressable>
 
-        <Text style={styles.headerTitle}>USLUB TANLASH</Text>
+        <Text style={styles.headerTitle}>{t('styleSel.headerTitle')}</Text>
 
         {userPhoto ? (
           <Pressable
             style={({ pressed }) => [styles.avatarButton, pressed && styles.pressed]}
             onPress={() => setPhotoOpen(true)}
             accessibilityRole="button"
-            accessibilityLabel="Suratingizni ko'rish yoki qayta olish"
+            accessibilityLabel={t('styleSel.a11yPhoto')}
           >
             <Image source={{ uri: userPhoto }} style={styles.avatar} resizeMode="cover" />
             <View style={styles.avatarRing} />
@@ -159,50 +171,48 @@ export default function StyleSelectionScreen() {
       </Animated.View>
 
       <Animated.View style={[styles.titleWrap, { opacity: headerFade }]}>
-        <Text style={styles.title}>Uslubingizni</Text>
+        <Text style={styles.title}>{t('styleSel.title1')}</Text>
         <GradientText
           style={styles.titleAccent}
-          width={190}
+          width={260}
           colors={['#936A2D', '#FAECC9', '#DDB96C', '#FCE6C7']}
         >
-          tanlang
+          {t('styleSel.title2')}
         </GradientText>
-        <Text style={styles.subtitle}>
-          Sun’iy intellekt siz uchun mukammal{'\n'}kiyim moslab beradi ✨
-        </Text>
+        <Text style={styles.subtitle}>{t('styleSel.subtitle')}</Text>
       </Animated.View>
 
       <Animated.View style={[styles.complexityContainer, { opacity: headerFade }]}>
-        <Text style={styles.complexityTitle}>Dastur uslubini sozlash:</Text>
+        <Text style={styles.complexityTitle}>{t('styleSel.complexityTitle')}</Text>
         <View style={styles.complexityTabs}>
           <Pressable
             style={[styles.complexityTab, styleComplexityLevel === 'v1' && styles.complexityTabActive]}
             onPress={() => setStyleComplexityLevel('v1')}
             accessibilityRole="button"
-            accessibilityLabel="Sodda va standart uslub"
+            accessibilityLabel={t('styleSel.a11yV1')}
           >
             <Text style={[styles.complexityTabText, styleComplexityLevel === 'v1' && styles.complexityTabTextActive]}>
-              Sodda & Standart
+              {t('styleSel.v1')}
             </Text>
           </Pressable>
           <Pressable
             style={[styles.complexityTab, styleComplexityLevel === 'v2' && styles.complexityTabActive]}
             onPress={() => setStyleComplexityLevel('v2')}
             accessibilityRole="button"
-            accessibilityLabel="Premium va nafis uslub"
+            accessibilityLabel={t('styleSel.a11yV2')}
           >
             <Text style={[styles.complexityTabText, styleComplexityLevel === 'v2' && styles.complexityTabTextActive]}>
-              Premium & Nafis
+              {t('styleSel.v2')}
             </Text>
           </Pressable>
           <Pressable
             style={[styles.complexityTab, styleComplexityLevel === 'v3' && styles.complexityTabActive]}
             onPress={() => setStyleComplexityLevel('v3')}
             accessibilityRole="button"
-            accessibilityLabel="Fotorealistik lokatsiya uslubi"
+            accessibilityLabel={t('styleSel.a11yV3')}
           >
             <Text style={[styles.complexityTabText, styleComplexityLevel === 'v3' && styles.complexityTabTextActive]}>
-              Fotorealistik
+              {t('styleSel.v3')}
             </Text>
           </Pressable>
         </View>
@@ -215,6 +225,8 @@ export default function StyleSelectionScreen() {
         {AVAILABLE_STYLES.map((style, index) => {
           const config = STYLE_CONFIG[style.id];
           const anim = anims[index];
+          const styleSub = t(`style.${style.id}` as TKey);
+          const cardImage = gender === 'female' ? config.imageFemale : config.image;
           return (
             <Animated.View
               key={style.id}
@@ -237,10 +249,10 @@ export default function StyleSelectionScreen() {
                 onPress={() => handleSelect(style)}
                 style={styles.card}
                 accessibilityRole="button"
-                accessibilityLabel={`${style.name}, ${style.nameUz}`}
+                accessibilityLabel={`${style.name}, ${styleSub}`}
               >
                 <Image
-                  source={config.image}
+                  source={cardImage}
                   style={styles.cardImage}
                   resizeMode="cover"
                 />
@@ -262,7 +274,7 @@ export default function StyleSelectionScreen() {
 
                 <View style={styles.cardCopy}>
                   <Text style={styles.cardName} numberOfLines={1}>{style.name}</Text>
-                  <Text style={styles.cardSub} numberOfLines={2}>{style.nameUz}</Text>
+                  <Text style={styles.cardSub} numberOfLines={2}>{styleSub}</Text>
                 </View>
 
                 <View style={styles.arrowButton}>

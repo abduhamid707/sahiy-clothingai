@@ -10,20 +10,22 @@ import { getProductUrl } from '../src/services/sahiyApi';
 import { GOLD } from '../src/constants/styles';
 import { fmtPrice } from '../src/constants/format';
 import { GradientText } from '../src/components/GradientText';
+import { TKey, useT } from '../src/i18n';
 
 const { width } = Dimensions.get('window');
 const QR_SIZE = Math.min(220, width - 120);
 
 const OUTFIT_SLOTS = [
-  { key: 'outer', labelUz: 'Ustki kiyim', labelEn: 'Outerwear', icon: 'shirt-outline' },
-  { key: 'top', labelUz: 'Ust', labelEn: 'Top', icon: 'shirt' },
-  { key: 'bottom', labelUz: 'Shim / Yubka', labelEn: 'Bottom', icon: 'body-outline' },
-  { key: 'shoes', labelUz: 'Poyabzal', labelEn: 'Shoes', icon: 'walk-outline' },
+  { key: 'outer', labelKey: 'builder.slotOuter' as TKey, icon: 'shirt-outline' },
+  { key: 'top', labelKey: 'builder.slotTop' as TKey, icon: 'shirt' },
+  { key: 'bottom', labelKey: 'builder.slotBottom' as TKey, icon: 'body-outline' },
+  { key: 'shoes', labelKey: 'builder.slotShoes' as TKey, icon: 'walk-outline' },
 ] as const;
 
 export default function OutfitBuilderScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const t = useT();
 
   const {
     currentLook,
@@ -83,8 +85,8 @@ export default function OutfitBuilderScreen() {
           <Ionicons name="close" size={24} color="#FFFFFF" />
         </Pressable>
         <View style={styles.headerTitleWrap}>
-          <Text style={styles.headerTitle}>OUTFIT BUILDER</Text>
-          <Text style={styles.headerSub}>O'zingizga mos kombinatsiyani yig'ing</Text>
+          <Text style={styles.headerTitle}>{t('builder.title')}</Text>
+          <Text style={styles.headerSub}>{t('builder.subtitle')}</Text>
         </View>
         <Pressable
           style={styles.resetBtn}
@@ -133,7 +135,7 @@ export default function OutfitBuilderScreen() {
               )}
               
               <Text style={[styles.slotLabel, isActive && styles.slotLabelActive]} numberOfLines={1}>
-                {slot.labelUz}
+                {t(slot.labelKey)}
               </Text>
             </Pressable>
           );
@@ -158,7 +160,7 @@ export default function OutfitBuilderScreen() {
                 {activeProductPrice ? (
                   <GradientText style={styles.productPrice} width={width - 150}>{activeProductPrice}</GradientText>
                 ) : (
-                  <Text style={styles.productPricePlaceholder}>Batafsil ma'lumot</Text>
+                  <Text style={styles.productPricePlaceholder}>{t('builder.moreInfo')}</Text>
                 )}
               </View>
             </View>
@@ -179,14 +181,14 @@ export default function OutfitBuilderScreen() {
                   />
                 </View>
               </LinearGradient>
-              <Text style={styles.qrCaption}>Xarid qilish uchun skanerlang</Text>
-              <Text style={styles.qrSubCaption}>Telefoningiz kamerasi orqali QR kodni o'qing</Text>
+              <Text style={styles.qrCaption}>{t('builder.scanToBuy')}</Text>
+              <Text style={styles.qrSubCaption}>{t('builder.scanHint')}</Text>
             </View>
           </View>
         ) : (
           <View style={styles.emptyQrContainer}>
             <Ionicons name="qr-code-outline" size={80} color="rgba(255,255,255,0.15)" />
-            <Text style={styles.emptyQrText}>Ushbu slot uchun kiyim tanlanmagan</Text>
+            <Text style={styles.emptyQrText}>{t('builder.emptySlot')}</Text>
             <Pressable
               style={styles.emptySelectBtn}
               onPress={() => {
@@ -194,7 +196,7 @@ export default function OutfitBuilderScreen() {
                 router.replace('/result');
               }}
             >
-              <Text style={styles.emptySelectBtnText}>Kiyim tanlash</Text>
+              <Text style={styles.emptySelectBtnText}>{t('builder.selectItem')}</Text>
             </Pressable>
           </View>
         )}

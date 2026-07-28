@@ -11,6 +11,8 @@
  * Natija formati:  "250 000 so'm"
  */
 
+import { t } from '../i18n';
+
 // Taxminiy 1 yuan = 1 800 so'm (sahiy.uz backend bilan mos)
 const YUAN_TO_SOM = 1800;
 
@@ -29,5 +31,5 @@ export function fmtPrice(price: number | undefined | null): string | null {
 
   // Minglar bo'yicha bo'shliq bilan formatlash (sahiy.uz format)
   const formatted = priceInSom.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
-  return `${formatted} so'm`;
+  return `${formatted} ${t('common.currency')}`;
 }

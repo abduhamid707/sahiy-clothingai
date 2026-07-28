@@ -15,6 +15,7 @@ import { FASHION_STYLES, GOLD } from '../src/constants/styles';
 import { GradientText } from '../src/components/GradientText';
 import { ProductCard } from '../src/components/ProductCard';
 import { PartThumbnail } from '../src/components/PartThumbnail';
+import { TKey, useT } from '../src/i18n';
 
 const { width, height } = Dimensions.get('window');
 
@@ -202,6 +203,7 @@ function AnimPress({
 export default function ResultScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const t = useT();
   const {
     currentLook,
     selectedStyle,
@@ -269,7 +271,7 @@ export default function ResultScreen() {
 
     const uri = part.croppedUri || currentLook?.generatedImage;
     if (!uri) {
-      setCategoryError(prev => ({ ...prev, [category]: 'Rasm topilmadi' }));
+      setCategoryError(prev => ({ ...prev, [category]: t('result.errNoImage') }));
       setCategoryLoading(prev => ({ ...prev, [category]: false }));
       return;
     }
@@ -278,7 +280,7 @@ export default function ResultScreen() {
       const url = await uploadCache.resolve(uri, uploadImage);
       if (currentId !== searchIdRef.current[category]) return;
       if (!url) {
-        setCategoryError(prev => ({ ...prev, [category]: 'Yuklashda xato' }));
+        setCategoryError(prev => ({ ...prev, [category]: t('result.errUpload') }));
         setCategoryLoading(prev => ({ ...prev, [category]: false }));
         return;
       }
@@ -295,7 +297,7 @@ export default function ResultScreen() {
       if (currentId !== searchIdRef.current[category]) return;
 
       if (!results.length) {
-        setCategoryError(prev => ({ ...prev, [category]: "O'xshash narsa topilmadi" }));
+        setCategoryError(prev => ({ ...prev, [category]: t('result.errNoSimilar') }));
       } else {
         const items = results.slice(0, 10);
         searchCache.set(url, items);
@@ -303,7 +305,7 @@ export default function ResultScreen() {
       }
     } catch {
       if (currentId !== searchIdRef.current[category]) return;
-      setCategoryError(prev => ({ ...prev, [category]: 'Qidiruvda xato yuz berdi' }));
+      setCategoryError(prev => ({ ...prev, [category]: t('result.errSearch') }));
     } finally {
       if (currentId === searchIdRef.current[category]) {
         setCategoryLoading(prev => ({ ...prev, [category]: false }));
@@ -528,9 +530,13 @@ export default function ResultScreen() {
             {/* Style info — bottom left */}
             <View style={styles.lookFoot}>
               <Text style={styles.lookTitle}>{selectedStyle?.name}</Text>
-              <Text style={styles.lookSub}>{selectedStyle?.nameUz} uslubi</Text>
+              <Text style={styles.lookSub}>
+                {selectedStyle
+                  ? t('result.styleSuffix', { name: t(`style.${selectedStyle.id}` as TKey) })
+                  : ''}
+              </Text>
               <View style={styles.zoomPill}>
-                <Text style={styles.zoomTxt}>↗  Kattalashtirish</Text>
+                <Text style={styles.zoomTxt}>↗  {t('result.zoom')}</Text>
               </View>
             </View>
           </Pressable>
@@ -539,7 +545,7 @@ export default function ResultScreen() {
           <View style={styles.thumbsCol}>
             {hasParts ? (
               <ScrollView showsVerticalScrollIndicator={false} bounces={false}>
-                <Text style={styles.railTitle}>Look tarkibi</Text>
+                <Text style={styles.railTitle}>{t('result.lookParts')}</Text>
                 <View style={styles.thumbsList}>
                   {parts.map((part, i) => {
                     const isOn = activeTab === i;
@@ -599,14 +605,14 @@ export default function ResultScreen() {
               <View style={styles.secAccent} />
               <View style={{ flex: 1 }}>
                 <Text style={styles.secTitle}>
-                  {activePart ? activePart.name : 'Look tarkibi'}
+                  {activePart ? activePart.name : t('result.lookParts')}
                   {activePart?.color
                     ? <Text style={styles.secColor}> · {activePart.color}</Text>
                     : null
                   }
                 </Text>
                 <Text style={styles.secSub}>
-                  {activePart?.description || "Kiyimga bosing — do'kondan topib beramiz"}
+                  {activePart?.description || t('result.tapHint')}
                 </Text>
               </View>
             </View>
@@ -627,7 +633,7 @@ export default function ResultScreen() {
                       }
                     }}
                   >
-                    <Text style={styles.retryTxt}>Qayta urinish</Text>
+                    <Text style={styles.retryTxt}>{t('common.retry')}</Text>
                   </AnimPress>
                 )}
               </View>
@@ -642,7 +648,7 @@ export default function ResultScreen() {
           <>
             <View style={styles.secRow}>
               <View style={styles.secAccent} />
-              <Text style={styles.secTitle}>Sizga mos mahsulotlar</Text>
+              <Text style={styles.secTitle}>{t('result.recommended')}</Text>
             </View>
             <ProdGrid items={fallbackProducts} />
           </>
@@ -652,7 +658,7 @@ export default function ResultScreen() {
         <View style={{ marginTop: 40 }}>
           <View style={[styles.secRow, { marginBottom: 14 }]}>
             <View style={styles.secAccent} />
-            <Text style={styles.secTitle}>Boshqa uslublar</Text>
+            <Text style={styles.secTitle}>{t('result.otherStyles')}</Text>
           </View>
 
           <ScrollView
@@ -676,7 +682,7 @@ export default function ResultScreen() {
                   />
                   <View style={styles.otherBody}>
                     <Text style={[styles.otherName, { color: accent }]}>{item.name}</Text>
-                    <Text style={styles.otherSub}>{item.nameUz}</Text>
+                    <Text style={styles.otherSub}>{t(`style.${item.id}` as TKey)}</Text>
                     <View style={[styles.otherArrowWrap, { borderColor: `${accent}35` }]}>
                       <Text style={[styles.otherArrow, { color: accent }]}>›</Text>
                     </View>
@@ -700,7 +706,7 @@ export default function ResultScreen() {
               end={{ x: 1, y: 0 }}
               style={styles.ctaGrad}
             >
-              <Text style={styles.ctaTxt}>✦   Yangi look yaratish</Text>
+              <Text style={styles.ctaTxt}>✦   {t('result.newLook')}</Text>
             </LinearGradient>
           </AnimPress>
         </View>

@@ -1,6 +1,7 @@
 import * as ImageManipulator from 'expo-image-manipulator';
 import * as FileSystem from 'expo-file-system/legacy';
 import { extractOutfitPanels } from './outfitDetection';
+import { Gender } from './prefs';
 
 const OPENAI_API_KEY = process.env.EXPO_PUBLIC_OPENAI_API_KEY;
 const GEMINI_API_KEY = process.env.EXPO_PUBLIC_GEMINI_API_KEY;
@@ -43,7 +44,23 @@ async function photoToBase64(uri: string): Promise<string> {
   throw new Error('BASE64_CONVERSION_FAILED');
 }
 
-function buildPrompt(stylePrompt: string): string {
+function buildGenderContract(gender: Gender): string {
+  if (gender === 'female') {
+    return `TARGET GENDER — WOMAN (explicitly selected by the user, do not infer it from the photo):
+- Dress the person in a women's version of the requested style.
+- Reinterpret every requested garment as its refined women's counterpart (women's coats, blazers with a softer shoulder, blouses, knitwear, tailored trousers or midi skirts, ladies' shoes, handbag and fine jewellery).
+- Cut and proportion each piece for a female body: defined waist, hip line, sleeve and hem length made for women's sizing.
+- Keep the look elegant, premium and culturally appropriate: modest necklines, covered shoulders, sleeves, hemlines below the knee, no tight, sheer or revealing styling.
+- If she wears a headscarf or any head covering in the photo, keep it exactly and style the whole outfit coherently around it (matching colours, long sleeves, longer hemlines).
+- Style the hair, footwear and accessories as a women's editorial fashion shoot, not as a men's look.
+- Absolutely DO NOT dress her in masculine/men's clothing, men's shoes or men's accessories.`;
+  }
+  return `TARGET GENDER — MAN (explicitly selected by the user, do not infer it from the photo):
+- Dress the person in a men's version of the requested style, keeping the original cuts and design direction.
+- Absolutely DO NOT dress him in feminine/women's clothing.`;
+}
+
+function buildPrompt(stylePrompt: string, gender: Gender): string {
   const replaceBackground = stylePrompt.includes('[BACKGROUND_MODE: REPLACE]');
   const sceneContract = replaceBackground
     ? `BACKGROUND MODE — EDITORIAL REPLACEMENT:
@@ -57,15 +74,8 @@ function buildPrompt(stylePrompt: string): string {
 
   return `TASK: Perform a photorealistic VIRTUAL TRY-ON, then create ONE final 1024x1536 portrait composite image for an automated outfit-search pipeline.
 
-GENDER DETECTION & APPROPRIATE OUTFIT STYLING:
-- Analyze the user's photo to determine if the person is a WOMAN or a MAN.
-- IF THE PERSON IS A WOMAN:
-  * Dress her in a highly elegant, beautiful, and decent/modest women's version of the requested style.
-  * Ensure the clothes are refined, premium, and culturally appropriate (modest, elegant cuts, no overly revealing or inappropriate styles).
-  * Use premium, beautiful cuts and designs tailored specifically for women (e.g., elegant female coats, blouses, beautiful trousers/skirts, ladies' shoes).
-  * Absolutely DO NOT dress a woman in masculine/men's clothes.
-- IF THE PERSON IS A MAN:
-  * Dress him in the requested style: ${stylePrompt}. Maintain the original style cuts and design.
+${buildGenderContract(gender)}
+- Requested style direction: ${stylePrompt}
 
 PRIMARY GOAL — THE PERSON MUST ACTUALLY WEAR THE NEW OUTFIT:
 - Completely remove and replace ALL original visible clothing and footwear.
@@ -107,7 +117,11 @@ The four right-panel items must exactly match the outfit worn in the left panel.
 Return only the single finished 70/30 composite image.`;
 }
 
-async function generateLookWithGemini(userPhotoUri: string, stylePrompt: string): Promise<string> {
+async function generateLookWithGemini(
+  userPhotoUri: string,
+  stylePrompt: string,
+  gender: Gender
+): Promise<string> {
   if (!GEMINI_API_KEY) throw new Error('GEMINI_KEY_MISSING');
   const base64 = await photoToBase64(userPhotoUri);
 
@@ -118,7 +132,7 @@ async function generateLookWithGemini(userPhotoUri: string, stylePrompt: string)
       body: JSON.stringify({
         model: 'gemini-3.1-flash-image',
         input: [
-          { type: 'text', text: buildPrompt(stylePrompt) },
+          { type: 'text', text: buildPrompt(stylePrompt, gender) },
           { type: 'image', mime_type: 'image/jpeg', data: base64 },
         ],
       }),
@@ -143,7 +157,7 @@ async function generateLookWithGemini(userPhotoUri: string, stylePrompt: string)
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         contents: [{ parts: [
-          { text: buildPrompt(stylePrompt) },
+          { text: buildPrompt(stylePrompt, gender) },
           { inline_data: { mime_type: 'image/jpeg', data: base64 } },
         ] }],
         generationConfig: { responseModalities: ['IMAGE'], temperature: 1 },
@@ -169,10 +183,16 @@ async function persistGeneratedImage(uri: string): Promise<string> {
   return saved.uri;
 }
 
-export async function generateLook(userPhotoUri: string, stylePrompt: string): Promise<string> {
+export async function generateLook(
+  userPhotoUri: string,
+  stylePrompt: string,
+  gender: Gender = 'male'
+): Promise<string> {
   if (GEMINI_API_KEY) {
     try {
-      return await persistGeneratedImage(await generateLookWithGemini(userPhotoUri, stylePrompt));
+      return await persistGeneratedImage(
+        await generateLookWithGemini(userPhotoUri, stylePrompt, gender)
+      );
     } catch (error) {
       console.warn('Gemini generation failed; using OpenAI fallback:', error);
     }
@@ -182,7 +202,7 @@ export async function generateLook(userPhotoUri: string, stylePrompt: string): P
   const formData = new FormData();
   formData.append('image', { uri: userPhotoUri, type: 'image/jpeg', name: 'photo.jpg' } as any);
   formData.append('model', 'gpt-image-1');
-  formData.append('prompt', buildPrompt(stylePrompt));
+  formData.append('prompt', buildPrompt(stylePrompt, gender));
   formData.append('size', '1024x1536');
   formData.append('quality', 'high');
   formData.append('input_fidelity', 'high');
@@ -205,6 +225,6 @@ export async function generateLook(userPhotoUri: string, stylePrompt: string): P
     : result.url);
 }
 
-export function analyzeOutfitParts(generatedImageUri: string) {
-  return extractOutfitPanels(generatedImageUri);
+export function analyzeOutfitParts(generatedImageUri: string, gender: Gender = 'male') {
+  return extractOutfitPanels(generatedImageUri, gender);
 }

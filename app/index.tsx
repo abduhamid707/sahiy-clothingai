@@ -12,7 +12,11 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useAppStore } from '../src/store/useAppStore';
 import { GOLD } from '../src/constants/styles';
 import { GradientText } from '../src/components/GradientText';
-import ExpoRtspPlayerView from '../modules/expo-rtsp-player';
+import { SegmentedControl, Segment } from '../src/components/SegmentedControl';
+import { Lang, useLang, useT } from '../src/i18n';
+import { Gender } from '../src/services/prefs';
+import ExpoRtspPlayerView, { isRtspPlayerAvailable } from '../modules/expo-rtsp-player';
+import { captureCameraSnapshot, resolveCameraTarget } from '../src/services/cameraSnapshot';
 
 const { width, height } = Dimensions.get('window');
 
@@ -34,13 +38,31 @@ export default function StartScreen() {
     motionCaptureEnabled,
     loadCameraSettings,
     setCameraSettings,
+    gender,
+    setGender,
+    setLanguage,
+    loadPreferences,
   } = useAppStore();
+
+  const t = useT();
+  const lang = useLang();
+
+  const LANGUAGE_SEGMENTS: Segment<Lang>[] = [
+    { value: 'uz', label: "O'zbekcha" },
+    { value: 'ru', label: 'Русский' },
+  ];
+
+  const GENDER_SEGMENTS: Segment<Gender>[] = [
+    { value: 'male', label: t('gender.male'), icon: 'man-outline' },
+    { value: 'female', label: t('gender.female'), icon: 'woman-outline' },
+  ];
 
   const [capturedPhotoUri, setCapturedPhotoUri] = useState<string | null>(null);
   const [countdown, setCountdown] = useState<number | null>(null);
   const [isCapturing, setIsCapturing] = useState(false);
   const [triggerReady, setTriggerReady] = useState(false);
   const [settingsVisible, setSettingsVisible] = useState(false);
+  const [captureError, setCaptureError] = useState<string | null>(null);
 
   // Settings state
   const [inputIp, setInputIp] = useState(cameraIp);
@@ -70,11 +92,19 @@ export default function StartScreen() {
   // Load persisted camera settings on mount
   useEffect(() => {
     loadCameraSettings();
+    loadPreferences();
     const timer = setTimeout(() => {
       setTriggerReady(true);
     }, 3500);
     return () => clearTimeout(timer);
   }, []);
+
+  // Xato xabarini bir necha soniyadan keyin avtomatik yopamiz
+  useEffect(() => {
+    if (!captureError) return;
+    const timer = setTimeout(() => setCaptureError(null), 6000);
+    return () => clearTimeout(timer);
+  }, [captureError]);
 
   useEffect(() => {
     Animated.parallel([
@@ -94,6 +124,7 @@ export default function StartScreen() {
 
   const startCountdown = () => {
     if (isCapturing) return;
+    setCaptureError(null);
     setIsCapturing(true);
     setCountdown(5);
     let count = 5;
@@ -113,35 +144,54 @@ export default function StartScreen() {
     }, 1000);
   };
 
-  const capturePhoto = async () => {
-    if (useRtspCamera) {
-      if (!rtspPlayerRef.current) return;
+  const captureFromRtsp = async (): Promise<string> => {
+    // Android dev-build'da native pleyer mavjud bo'lsa — o'shandan foydalanamiz.
+    if (isRtspPlayerAvailable && typeof rtspPlayerRef.current?.captureFrame === 'function') {
       try {
         const uri = await rtspPlayerRef.current.captureFrame();
         if (uri) {
           console.log('[Camera] Native HD Snapshot captured:', uri);
-          setCapturedPhotoUri(uri);
+          return uri;
         }
       } catch (e) {
-        console.error('Capture photo failed:', e);
-        setIsCapturing(false);
-        setCountdown(null);
+        console.warn('[Camera] Native capture failed, HTTP snapshot orqali urinamiz:', e);
       }
-    } else {
-      if (!deviceCameraRef.current) return;
-      try {
-        const photo = await deviceCameraRef.current.takePictureAsync({
-          quality: 0.88,
-          skipProcessing: true,
-        });
-        if (photo && photo.uri) {
-          setCapturedPhotoUri(photo.uri);
-        }
-      } catch (e) {
-        console.error('Device capture failed:', e);
-        setIsCapturing(false);
-        setCountdown(null);
-      }
+    }
+
+    // iOS / Expo Go: native modul yo'q — kameradan to'g'ridan-to'g'ri
+    // HTTP snapshot (Digest auth) orqali HD rasm olamiz.
+    const target = resolveCameraTarget(streamUrl, cameraIp, cameraUser, cameraPassword);
+    const uri = await captureCameraSnapshot(target);
+    console.log('[Camera] HTTP HD Snapshot captured:', uri);
+    return uri;
+  };
+
+  const captureFromDeviceCamera = async (): Promise<string> => {
+    if (!deviceCameraRef.current) {
+      throw new Error(t('start.errCameraNotReady'));
+    }
+    const photo = await deviceCameraRef.current.takePictureAsync({
+      quality: 0.88,
+      skipProcessing: true,
+    });
+    if (!photo?.uri) {
+      throw new Error(t('start.errNoPhoto'));
+    }
+    return photo.uri;
+  };
+
+  const capturePhoto = async () => {
+    try {
+      const uri = useRtspCamera ? await captureFromRtsp() : await captureFromDeviceCamera();
+      setCaptureError(null);
+      setCapturedPhotoUri(uri);
+    } catch (e: any) {
+      console.error('Capture photo failed:', e);
+      // Muhim: xato bo'lsa ham holatni tozalaymiz, aks holda ekran
+      // oq "flash" holatida qotib qoladi.
+      setCaptureError(e?.message || t('start.errCaptureGeneric'));
+      setIsCapturing(false);
+      setCountdown(null);
     }
   };
 
@@ -242,17 +292,29 @@ export default function StartScreen() {
         </Animated.View>
 
         <Animated.View style={[styles.headlineWrap, { opacity: fade, transform: [{ translateY: slideY }] }]}>
-          <Text style={styles.h1}>Kiyimingizni</Text>
+          <Text style={styles.h1}>{t('start.title1')}</Text>
           <GradientText style={styles.h1Gold} width={width - 48} align="center">
-            AI orqali
+            {t('start.titleAccent')}
           </GradientText>
-          <Text style={styles.h1}>tanlang</Text>
-          <Text style={styles.subtitle}>
-            {"Rasmingizni yuklang, biz esa sun'iy intellekt orqali\nsizbop kiyimlarni tezda topib beramiz."}
-          </Text>
+          <Text style={styles.h1}>{t('start.title2')}</Text>
+          <Text style={styles.subtitle}>{t('start.subtitle')}</Text>
         </Animated.View>
 
-        <Animated.View style={[{ opacity: bottomFade, width: '100%', maxWidth: 360, marginTop: 24 }]}>
+        {/* Til va jins tanlash — Apple uslubidagi segmented control'lar */}
+        <Animated.View style={[styles.selectors, { opacity: bottomFade }]}>
+          <SegmentedControl
+            segments={LANGUAGE_SEGMENTS}
+            value={lang}
+            onChange={setLanguage}
+          />
+          <SegmentedControl
+            segments={GENDER_SEGMENTS}
+            value={gender}
+            onChange={setGender}
+          />
+        </Animated.View>
+
+        <Animated.View style={[{ opacity: bottomFade, width: '100%', maxWidth: 360, marginTop: 22 }]}>
           <Pressable onPressIn={ctaIn} onPressOut={ctaOut} onPress={handleStart}>
             <Animated.View style={[styles.ctaBtn, { transform: [{ scale: ctaScale }] }]}>
               <LinearGradient
@@ -262,14 +324,14 @@ export default function StartScreen() {
                 end={{ x: 1, y: 0 }}
                 style={styles.ctaGrad}
               >
-                <Text style={styles.ctaTxt}>BOSHLASH</Text>
+                <Text style={styles.ctaTxt}>{t('start.cta')}</Text>
                 <View style={styles.ctaArrow}>
                   <Text style={styles.ctaArrowTxt}>›</Text>
                 </View>
               </LinearGradient>
             </Animated.View>
           </Pressable>
-          <Text style={styles.ctaHint}>Suratga olish uchun boshlang</Text>
+          <Text style={styles.ctaHint}>{t('start.ctaHint')}</Text>
         </Animated.View>
       </ScrollView>
 
@@ -282,60 +344,60 @@ export default function StartScreen() {
       >
         <View style={styles.modalOverlay}>
           <View style={styles.settingsCard}>
-            <Text style={styles.settingsTitle}>Kamera Sozlamalari</Text>
+            <Text style={styles.settingsTitle}>{t('settings.title')}</Text>
 
-            <Text style={styles.inputLabel}>Kamera turi:</Text>
+            <Text style={styles.inputLabel}>{t('settings.cameraType')}</Text>
             <View style={styles.toggleRow}>
               <TouchableOpacity
                 style={[styles.toggleBtn, inputUseRtsp && styles.toggleBtnActive]}
                 onPress={() => setInputUseRtsp(true)}
               >
-                <Text style={[styles.toggleBtnText, inputUseRtsp && styles.toggleBtnTextActive]}>Tapo (RTSP)</Text>
+                <Text style={[styles.toggleBtnText, inputUseRtsp && styles.toggleBtnTextActive]}>{t('settings.tapoRtsp')}</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.toggleBtn, !inputUseRtsp && styles.toggleBtnActive]}
                 onPress={() => setInputUseRtsp(false)}
               >
-                <Text style={[styles.toggleBtnText, !inputUseRtsp && styles.toggleBtnTextActive]}>Planshet (Local)</Text>
+                <Text style={[styles.toggleBtnText, !inputUseRtsp && styles.toggleBtnTextActive]}>{t('settings.tabletLocal')}</Text>
               </TouchableOpacity>
             </View>
 
             {inputUseRtsp ? (
               <>
-                <Text style={styles.inputLabel}>Kamera IP manzili:</Text>
+                <Text style={styles.inputLabel}>{t('settings.cameraIp')}</Text>
                 <TextInput
                   style={styles.textInput}
                   value={inputIp}
                   onChangeText={setInputIp}
-                  placeholder="Masalan: 192.168.1.50"
+                  placeholder={t('settings.ipPlaceholder')}
                   placeholderTextColor="rgba(255,255,255,0.3)"
                   keyboardType="numeric"
                 />
 
-                <Text style={styles.inputLabel}>Username:</Text>
+                <Text style={styles.inputLabel}>{t('settings.username')}</Text>
                 <TextInput
                   style={styles.textInput}
                   value={inputUser}
                   onChangeText={setInputUser}
-                  placeholder="Username"
+                  placeholder={t('settings.usernamePlaceholder')}
                   placeholderTextColor="rgba(255,255,255,0.3)"
                   autoCapitalize="none"
                   autoCorrect={false}
                 />
 
-                <Text style={styles.inputLabel}>Password:</Text>
+                <Text style={styles.inputLabel}>{t('settings.password')}</Text>
                 <TextInput
                   style={styles.textInput}
                   value={inputPass}
                   onChangeText={setInputPass}
-                  placeholder="Password"
+                  placeholder={t('settings.passwordPlaceholder')}
                   placeholderTextColor="rgba(255,255,255,0.3)"
                   secureTextEntry={true}
                   autoCapitalize="none"
                   autoCorrect={false}
                 />
 
-                <Text style={styles.inputLabel}>To'liq RTSP URL (Kabel/iPhone uchun):</Text>
+                <Text style={styles.inputLabel}>{t('settings.fullRtspUrl')}</Text>
                 <TextInput
                   style={styles.textInput}
                   value={inputCustomUrl}
@@ -348,25 +410,29 @@ export default function StartScreen() {
               </>
             ) : (
               <>
-                <Text style={styles.inputLabel}>Planshet kamerasi yo'nalishi:</Text>
+                <Text style={styles.inputLabel}>{t('settings.facing')}</Text>
                 <View style={styles.toggleRow}>
                   <TouchableOpacity
                     style={[styles.toggleBtn, inputFacing === 'back' && styles.toggleBtnActive]}
                     onPress={() => setInputFacing('back')}
                   >
-                    <Text style={[styles.toggleBtnText, inputFacing === 'back' && styles.toggleBtnTextActive]}>Orqa (Back)</Text>
+                    <Text style={[styles.toggleBtnText, inputFacing === 'back' && styles.toggleBtnTextActive]}>{t('settings.back')}</Text>
                   </TouchableOpacity>
                   <TouchableOpacity
                     style={[styles.toggleBtn, inputFacing === 'front' && styles.toggleBtnActive]}
                     onPress={() => setInputFacing('front')}
                   >
-                    <Text style={[styles.toggleBtnText, inputFacing === 'front' && styles.toggleBtnTextActive]}>Oldi (Front)</Text>
+                    <Text style={[styles.toggleBtnText, inputFacing === 'front' && styles.toggleBtnTextActive]}>{t('settings.front')}</Text>
                   </TouchableOpacity>
                 </View>
               </>
             )}
 
-            <Text style={styles.inputLabel}>Avtomatik suratga olish (Triggers):</Text>
+            {inputUseRtsp && !isRtspPlayerAvailable && (
+              <Text style={styles.settingsHint}>{t('settings.rtspHint')}</Text>
+            )}
+
+            <Text style={styles.inputLabel}>{t('settings.triggers')}</Text>
             <View style={styles.triggerSettingsRow}>
               <TouchableOpacity
                 style={[styles.triggerSettingBtn, inputClapEnabled && styles.triggerSettingBtnActive]}
@@ -378,7 +444,7 @@ export default function StartScreen() {
                   color={inputClapEnabled ? GOLD.mid : "rgba(255,255,255,0.6)"} 
                 />
                 <Text style={[styles.triggerSettingBtnText, inputClapEnabled && styles.triggerSettingBtnTextActive]}>
-                  Qarsak
+                  {t('settings.clap')}
                 </Text>
               </TouchableOpacity>
 
@@ -392,7 +458,7 @@ export default function StartScreen() {
                   color={inputMotionEnabled ? GOLD.mid : "rgba(255,255,255,0.6)"} 
                 />
                 <Text style={[styles.triggerSettingBtnText, inputMotionEnabled && styles.triggerSettingBtnTextActive]}>
-                  Qo'l siltash
+                  {t('settings.wave')}
                 </Text>
               </TouchableOpacity>
             </View>
@@ -402,7 +468,7 @@ export default function StartScreen() {
                 style={[styles.modalBtn, styles.cancelBtn]}
                 onPress={() => setSettingsVisible(false)}
               >
-                <Text style={styles.cancelBtnText}>Bekor qilish</Text>
+                <Text style={styles.cancelBtnText}>{t('settings.cancel')}</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -422,7 +488,7 @@ export default function StartScreen() {
                   setSettingsVisible(false);
                 }}
               >
-                <Text style={styles.saveBtnText}>Saqlash</Text>
+                <Text style={styles.saveBtnText}>{t('settings.save')}</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -450,11 +516,19 @@ export default function StartScreen() {
         <View style={[StyleSheet.absoluteFillObject, styles.flash, { zIndex: 60, elevation: 60 }]} pointerEvents="none" />
       )}
 
+      {/* Xatolik xabari */}
+      {captureError && !capturedPhotoUri && (
+        <View style={[styles.errorToast, { bottom: insets.bottom + 28 }]} pointerEvents="box-none">
+          <Ionicons name="alert-circle-outline" size={20} color="#FF8A80" />
+          <Text style={styles.errorToastText}>{captureError}</Text>
+        </View>
+      )}
+
       {/* Confirm Screen Overlay */}
       {capturedPhotoUri && (
         <View style={[StyleSheet.absoluteFillObject, { zIndex: 100, elevation: 100 }]}>
           <View style={styles.confirmContainer}>
-            <Text style={styles.confirmTitle}>Rasmingizni tasdiqlang</Text>
+            <Text style={styles.confirmTitle}>{t('start.confirmTitle')}</Text>
             <Image
               source={{ uri: capturedPhotoUri }}
               style={styles.confirmImg}
@@ -470,7 +544,7 @@ export default function StartScreen() {
                 }}
               >
                 <Ionicons name="refresh-outline" size={22} color="#FFFFFF" />
-                <Text style={styles.confirmBtnText}>Qayta olish</Text>
+                <Text style={styles.confirmBtnText}>{t('start.retake')}</Text>
               </TouchableOpacity>
 
               <TouchableOpacity
@@ -484,7 +558,7 @@ export default function StartScreen() {
                 }}
               >
                 <Ionicons name="checkmark" size={22} color="#071925" />
-                <Text style={[styles.confirmBtnText, { color: '#071925' }]}>Tasdiqlash</Text>
+                <Text style={[styles.confirmBtnText, { color: '#071925' }]}>{t('start.confirm')}</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -570,7 +644,14 @@ const styles = StyleSheet.create({
   },
   logo: { width: LOGO_BOX - 22, height: LOGO_BOX - 22 },
 
-  headlineWrap: { alignItems: 'center', marginBottom: 32 },
+  headlineWrap: { alignItems: 'center', marginBottom: 26 },
+
+  selectors: {
+    width: '100%',
+    maxWidth: 360,
+    gap: 10,
+  },
+
   h1: {
     color: '#FFFFFF',
     fontSize: 42,
@@ -644,6 +725,39 @@ const styles = StyleSheet.create({
   },
   countNum: { color: '#0A2937', fontSize: 52, fontWeight: '900' },
   flash: { backgroundColor: 'rgba(255,255,255,0.92)' },
+
+  // Xatolik xabari
+  errorToast: {
+    position: 'absolute',
+    left: 20,
+    right: 20,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: 'rgba(60,12,16,0.94)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,138,128,0.45)',
+    borderRadius: 16,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    zIndex: 70,
+    elevation: 70,
+  },
+  errorToastText: {
+    flex: 1,
+    color: '#FFD9D4',
+    fontSize: 13,
+    lineHeight: 18,
+    fontWeight: '600',
+  },
+
+  settingsHint: {
+    color: 'rgba(255,255,255,0.45)',
+    fontSize: 11.5,
+    lineHeight: 16,
+    marginBottom: 16,
+    marginTop: -6,
+  },
 
   // Confirm Overlay
   confirmContainer: {

@@ -13,7 +13,9 @@ import { Product } from '../src/types';
 import { PartThumbnail } from '../src/components/PartThumbnail';
 import { ProductQrModal } from '../src/components/ProductQrModal';
 import { GOLD } from '../src/constants/styles';
+import { fmtPrice } from '../src/constants/format';
 import { GradientText } from '../src/components/GradientText';
+import { useT } from '../src/i18n';
 
 const { width } = Dimensions.get('window');
 const COLS = 3;
@@ -24,6 +26,7 @@ export default function PartSearchScreen() {
   const insets = useSafeAreaInsets();
   const { index: indexParam } = useLocalSearchParams<{ index?: string }>();
   const { currentLook } = useAppStore();
+  const t = useT();
 
   const parts: OutfitPart[] = filterAndSortParts(
     ((currentLook as any)?.outfitParts || []) as OutfitPart[]
@@ -49,7 +52,7 @@ export default function PartSearchScreen() {
 
     const imageUri = part.croppedUri || currentLook?.generatedImage;
     if (!imageUri) {
-      setError('Rasm topilmadi');
+      setError(t('result.errNoImage'));
       setLoading(false);
       return;
     }
@@ -58,17 +61,17 @@ export default function PartSearchScreen() {
       const results = await searchPartByImage(imageUri);
       if (searchId !== searchIdRef.current) return;
       if (results.length === 0) {
-        setError('O\'xshash mahsulot topilmadi');
+        setError(t('partSearch.errNotFound'));
       } else {
         setProducts(results);
       }
     } catch {
       if (searchId !== searchIdRef.current) return;
-      setError('Qidiruvda xatolik yuz berdi');
+      setError(t('partSearch.errSearch'));
     } finally {
       if (searchId === searchIdRef.current) setLoading(false);
     }
-  }, [currentLook?.generatedImage]);
+  }, [currentLook?.generatedImage, t]);
 
   useEffect(() => {
     if (!currentLook || parts.length === 0) {
@@ -94,8 +97,8 @@ export default function PartSearchScreen() {
           <Text style={styles.backIcon}>‹</Text>
         </TouchableOpacity>
         <View style={styles.headerText}>
-          <Text style={styles.headerTitle}>O'xshash mahsulotlar</Text>
-          <Text style={styles.headerSub}>Rasm bo'yicha qidiruv</Text>
+          <Text style={styles.headerTitle}>{t('partSearch.title')}</Text>
+          <Text style={styles.headerSub}>{t('partSearch.sub')}</Text>
         </View>
       </View>
 
@@ -151,13 +154,13 @@ export default function PartSearchScreen() {
       {loading ? (
         <View style={styles.center}>
           <ActivityIndicator size="large" color={GOLD.mid} />
-          <Text style={styles.loadingText}>Sahiy bo'yicha qidirilmoqda...</Text>
+          <Text style={styles.loadingText}>{t('partSearch.loading')}</Text>
         </View>
       ) : error ? (
         <View style={styles.center}>
           <Text style={styles.errorText}>{error}</Text>
           <TouchableOpacity style={styles.retryBtn} onPress={() => runSearch(activePart)}>
-            <Text style={styles.retryText}>Qayta urinish</Text>
+            <Text style={styles.retryText}>{t('common.retry')}</Text>
           </TouchableOpacity>
         </View>
       ) : (
@@ -179,9 +182,9 @@ export default function PartSearchScreen() {
               </View>
               <View style={styles.productInfo}>
                 <Text style={styles.productName} numberOfLines={2}>{item.name}</Text>
-                {item.price != null && (
+                {fmtPrice(item.price) && (
                   <GradientText style={styles.productPrice} width={CARD_W - 16}>
-                    {`${Number(item.price).toLocaleString()} so'm`}
+                    {fmtPrice(item.price) as string}
                   </GradientText>
                 )}
               </View>

@@ -1,6 +1,8 @@
 import { create } from 'zustand';
 import * as FileSystem from 'expo-file-system/legacy';
 import { Style, Product, LookResult } from '../types';
+import { Lang, useI18nStore } from '../i18n';
+import { Gender, loadPrefs, savePrefs } from '../services/prefs';
 
 const SETTINGS_FILE = `${FileSystem.documentDirectory}camera_settings.json`;
 
@@ -26,6 +28,9 @@ interface AppState {
 
   styleComplexityLevel: 'v1' | 'v2' | 'v3';
 
+  // Foydalanuvchi afzalliklari (bosh ekranda tanlanadi)
+  gender: Gender;
+
   selectedOutfitProducts: Record<string, Product | null>;
   activeQrCategory: string;
   pendingSelectionCategory: string | null;
@@ -39,6 +44,10 @@ interface AppState {
   setIsLoading: (loading: boolean) => void;
   startSession: () => void;
   resetSession: () => void;
+
+  setGender: (gender: Gender) => void;
+  setLanguage: (lang: Lang) => void;
+  loadPreferences: () => Promise<void>;
 
   setSelectedOutfitProduct: (category: string, product: Product | null) => void;
   setActiveQrCategory: (category: string) => void;
@@ -80,6 +89,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   clapCaptureEnabled: false,
   motionCaptureEnabled: true,
 
+  gender: 'male',
+
   selectedOutfitProducts: { outer: null, top: null, bottom: null, shoes: null },
   activeQrCategory: 'top',
   pendingSelectionCategory: null,
@@ -113,6 +124,20 @@ export const useAppStore = create<AppState>((set, get) => ({
       activeQrCategory: 'top',
       pendingSelectionCategory: null,
     }),
+
+  setGender: (gender) => {
+    set({ gender });
+    savePrefs({ gender });
+  },
+  setLanguage: (lang) => {
+    useI18nStore.getState().setLang(lang);
+    savePrefs({ lang });
+  },
+  loadPreferences: async () => {
+    const prefs = await loadPrefs();
+    useI18nStore.getState().setLang(prefs.lang);
+    set({ gender: prefs.gender });
+  },
 
   setSelectedOutfitProduct: (category, product) =>
     set((state) => ({

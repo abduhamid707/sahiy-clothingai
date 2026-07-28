@@ -4,7 +4,10 @@ export interface Style {
   id: string;
   name: string;
   nameUz: string;
+  /** Erkaklar uchun prompt */
   prompt: string;
+  /** Ayollar uchun prompt (bo'lmasa `prompt` ishlatiladi) */
+  promptFemale?: string;
   image?: any;
 }
 

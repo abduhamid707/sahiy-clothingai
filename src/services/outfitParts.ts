@@ -1,3 +1,6 @@
+import { t } from '../i18n';
+import { Gender } from './prefs';
+
 export interface OutfitPart {
   name: string;
   nameEn: string;
@@ -127,19 +130,22 @@ export function getCategory(nameEn: string, nameUz: string): string {
   return 'top';
 }
 
-export function normalizeOutfitPart(raw: RawPart): OutfitPart {
-  const name = String(raw.name || raw.nameUz || 'Kiyim');
+export function normalizeOutfitPart(raw: RawPart, gender: Gender = 'male'): OutfitPart {
+  const name = String(raw.name || raw.nameUz || t('part.item'));
   const nameEn = String(raw.nameEn || raw.name_en || raw.type || name);
   const fromGpt = parseBoxFromRaw(raw);
   const inferred = inferBoxFromName(nameEn, name);
   const box = ensureNoFaceInBox(fromGpt ?? inferred, nameEn, name);
+  const genderTerm = gender === 'female' ? 'women' : 'men';
 
   return {
     name,
     nameEn,
-    color: String(raw.color || 'Noma\'lum'),
-    description: String(raw.description || `${name} — look tarkibi`),
-    searchQuery: String(raw.searchQuery || raw.search_query || `${nameEn} ${raw.color || ''} men`.trim()),
+    color: String(raw.color || t('part.unknownColor')),
+    description: String(raw.description || t('part.lookItem', { name })),
+    searchQuery: String(
+      raw.searchQuery || raw.search_query || `${nameEn} ${raw.color || ''} ${genderTerm}`.trim()
+    ),
     ...box,
   };
 }

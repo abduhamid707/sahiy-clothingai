@@ -14,7 +14,8 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { useAppStore } from '../src/store/useAppStore';
 import { GOLD } from '../src/constants/styles';
 import { TEST_PERSON_BASE64, TEST_PERSON2_BASE64, TEST_PERSON3_BASE64, TEST_PERSON4_BASE64 } from '../src/constants/testPersonBase64';
-import ExpoRtspPlayerView from '../modules/expo-rtsp-player';
+import ExpoRtspPlayerView, { isRtspPlayerAvailable } from '../modules/expo-rtsp-player';
+import { captureCameraSnapshot, resolveCameraTarget } from '../src/services/cameraSnapshot';
 
 const { width, height } = Dimensions.get('window');
 const SHOW_TEST_PHOTO = true;
@@ -118,6 +119,7 @@ export default function CameraScreen() {
   }, []);
 
   const startCountdown = () => {
+    if (isCapturing) return;
     setIsCapturing(true);
     setCountdown(5);
     let count = 5;
@@ -138,35 +140,47 @@ export default function CameraScreen() {
     }, 1000);
   };
 
-  const capturePhoto = async () => {
-    if (useRtspCamera) {
-      if (!rtspPlayerRef.current) return;
+  const captureFromRtsp = async (): Promise<string> => {
+    if (isRtspPlayerAvailable && typeof rtspPlayerRef.current?.captureFrame === 'function') {
       try {
         const uri = await rtspPlayerRef.current.captureFrame();
         if (uri) {
           console.log('[Camera] Native 4MP HD Snapshot captured:', uri);
-          setCapturedPhotoUri(uri);
+          return uri;
         }
       } catch (e) {
-        console.error('Capture photo failed:', e);
-        setIsCapturing(false);
-        setCountdown(null);
+        console.warn('[Camera] Native capture failed, HTTP snapshot orqali urinamiz:', e);
       }
-    } else {
-      if (!deviceCameraRef.current) return;
-      try {
-        const photo = await deviceCameraRef.current.takePictureAsync({
-          quality: 0.88,
-          skipProcessing: true,
-        });
-        if (photo && photo.uri) {
-          setCapturedPhotoUri(photo.uri);
-        }
-      } catch (e) {
-        console.error('Device capture failed:', e);
-        setIsCapturing(false);
-        setCountdown(null);
-      }
+    }
+
+    const target = resolveCameraTarget(streamUrl, cameraIp, cameraUser, cameraPassword);
+    const uri = await captureCameraSnapshot(target);
+    console.log('[Camera] HTTP HD Snapshot captured:', uri);
+    return uri;
+  };
+
+  const captureFromDeviceCamera = async (): Promise<string> => {
+    if (!deviceCameraRef.current) {
+      throw new Error('Kamera tayyor emas. Kameraga ruxsat berilganini tekshiring.');
+    }
+    const photo = await deviceCameraRef.current.takePictureAsync({
+      quality: 0.88,
+      skipProcessing: true,
+    });
+    if (!photo?.uri) {
+      throw new Error('Surat olinmadi. Qaytadan urinib ko\'ring.');
+    }
+    return photo.uri;
+  };
+
+  const capturePhoto = async () => {
+    try {
+      const uri = useRtspCamera ? await captureFromRtsp() : await captureFromDeviceCamera();
+      setCapturedPhotoUri(uri);
+    } catch (e: any) {
+      console.error('Capture photo failed:', e);
+      setIsCapturing(false);
+      setCountdown(null);
     }
   };
 

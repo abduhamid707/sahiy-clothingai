@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { Product } from '../types';
-import { translateProductsToUzbek } from './translate';
+import { translateProducts } from './translate';
+import { t } from '../i18n';
 
 const API_BASE = process.env.EXPO_PUBLIC_API_BASE_URL || 'https://api.sahiy.uz/api/client';
 const MARKET_API_BASE = process.env.EXPO_PUBLIC_MARKET_API_BASE_URL || 'https://api.market.sahiy.uz';
@@ -35,7 +36,7 @@ function getProductTitle(item: RawProductItem): string {
       extra.titleUz ||
       extra.translated_title ||
       item.title ||
-      'Mahsulot'
+      t('common.fallbackProduct')
   );
 }
 
@@ -63,7 +64,7 @@ function formatProductForCard(item: RawProductItem): Product {
 
 async function formatProducts(items: RawProductItem[]): Promise<Product[]> {
   const products = items.map(formatProductForCard);
-  return translateProductsToUzbek(products);
+  return translateProducts(products);
 }
 
 /**
