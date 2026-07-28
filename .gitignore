@@ -1,0 +1,63 @@
+# dependencies
+node_modules/
+
+# Expo
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+
+# Native builds
+.kotlin/
+*.orig.*
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+
+# Metro
+.metro-health-check*
+
+# debug
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+
+# macOS
+.DS_Store
+*.pem
+
+# Environment variables (SECRET!)
+.env
+.env.*
+.env*.local
+
+# typescript
+*.tsbuildinfo
+
+# generated native folders
+/ios
+/android
+
+# test files
+test_gemini_cost.js
+camera_test*.jpg
+*.xml
+
+# IDE
+.vscode/
+.claude/
+
+# APK build outputs
+*.apk
+
+# Native module build artifacts
+modules/*/android/build/
+modules/*/ios/build/
+
+# dist test
+dist-test-button-check/
+
+# logs
+*.log

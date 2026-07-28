@@ -1,0 +1,397 @@
+================================================================================
+SAHIY UZ — PRODUCT RECOMMENDATION VA IMAGE SEARCH API QO'LLANMASI
+================================================================================
+Loyiha: sahiy uz/Sahiy
+Sana: 2026-06-11
+
+Ushbu fayl tavsiya (recommendation) va rasm orqali qidirish (image search)
+API'larini qayerda, qanday chaqirilishini va qaysi sahifalarda ishlatilishini
+tushuntiradi.
+
+
+================================================================================
+1. ASOSIY API SOZLAMALARI
+================================================================================
+
+Asosiy axios client:
+  Fayl: src/api/index.js
+
+  baseURL:  VITE_API_BASE_URL
+            (default: https://api.sahiy.uz/api/client)
+
+  Headerlar:
+    Content-Type: application/json
+    x-uuid:       VITE_X_UUID
+
+Rasm yuklash (upload) alohida market API'da:
+  URL: https://api.market.sahiy.uz/api/v1/open-uploads/image
+  Header: x-uuid = VITE_X_UUID
+
+Muhim .env o'zgaruvchilari (.env):
+  VITE_API_BASE_URL
+  VITE_MARKET_API_BASE_URL
+  VITE_X_UUID
+
+
+================================================================================
+2. TAVSIYA QILINGAN MAHSULOTLAR (RECOMMENDATION)
+================================================================================
+
+--------------------------------------------------------------------------------
+2.1. API endpoint
+--------------------------------------------------------------------------------
+
+Method:  GET
+Path:    /purchase/recommend/item
+To'liq:  {VITE_API_BASE_URL}/purchase/recommend/item
+
+Query parametrlar:
+  page        — sahifa raqami (default: 1)
+  page_size   — sahifadagi mahsulotlar soni (odatda 20 yoki 40)
+  platform    — "1688" yoki "taobao" (default: "1688")
+
+Misol:
+  GET /purchase/recommend/item?page=1&page_size=20&platform=1688
+
+--------------------------------------------------------------------------------
+2.2. Service qatlami
+--------------------------------------------------------------------------------
+
+Fayl: src/services/productService.js
+Metod: getRecommendedProducts(page, pageSize, platform)
+
+Ishlash tartibi:
+  1) api.get("/purchase/recommend/item", { params })
+  2) parallel updateRate() — valyuta kursini yangilaydi
+  3) response.data.data.items.item massivini formatProductForCard() bilan formatlaydi
+  4) Agar platform=taobao va "access token" xatosi bo'lsa → avtomatik 1688 ga qayta urinadi
+
+Qaytariladigan struktura (taxminiy):
+  response.data = {
+    data: {
+      items: {
+        item: [ ...mahsulotlar... ],
+        total_results: number
+      }
+    }
+  }
+
+Har bir item formatProductForCard() dan o'tgach:
+  id, num_iid, title, pic_url, price (UZS), promotion_price, discountPercent, ...
+
+--------------------------------------------------------------------------------
+2.3. React Query hook'lar
+--------------------------------------------------------------------------------
+
+Fayl: src/hooks/queries/useProducts.js
+
+A) useRecommendedProducts(type, enabled)
+   - useInfiniteQuery
+   - queryKey: ['products', 'recommended', type]
+   - Har sahifada 20 ta, platform: '1688'
+   - Duplikat mahsulotlarni id bo'yicha filtrlaydi
+   - staleTime: 5 daqiqa
+
+B) useInfiniteProducts({ searchQuery, platform, enabled })
+   - searchQuery bo'sh bo'lsa → getRecommendedProducts()
+   - searchQuery bo'lsa → searchProducts() (matn qidiruv, boshqa endpoint)
+   - Birinchi sahifa: 20 ta, keyingi sahifalar: 40 ta
+   - staleTime: 10 daqiqa
+
+Fayl: src/hooks/queries/useInfiniteProducts.js
+
+C) useInfiniteSearch({ keyword, category, platform })
+   - keyword/category bo'lmasa → getRecommendedProducts(page, 40, platform)
+   - keyword/category bo'lsa → searchProducts()
+
+Fayl: src/hooks/queries/useProducts.js
+
+D) useProductsWithPagination(page, pageSize)
+   - Oddiy sahifalash uchun useQuery
+
+--------------------------------------------------------------------------------
+2.4. Qaysi sahifalarda ishlatiladi
+--------------------------------------------------------------------------------
+
+| Sahifa / komponent              | Hook / metod                         | Izoh                    |
+|---------------------------------|--------------------------------------|-------------------------|
+| Home.jsx                        | useInfiniteProducts()                | Asosiy tavsiyalar       |
+| SearchPage.jsx                  | useInfiniteProducts (imageUrl yo'q)  | Matn qidiruv rejimi     |
+| Cart.jsx                        | useRecommendedProducts("cart")       | Savat ostidagi tavsiya  |
+| Saved.jsx                       | useRecommendedProducts("general")    | Sevimlilar ostida       |
+| CategoryBrowser.jsx             | useRecommendedProducts("general")    | Kategoriya brauzeri     |
+| PlatformCartModal.jsx           | useRecommendedProducts("general")    | Modal ichida            |
+| ErrorBoundary.jsx               | useRecommendedProducts()             | Xato holatida           |
+| AllProducts.jsx                 | useInfiniteSearch                    | Kategoriya bo'yicha     |
+
+productService.universalSearch() ichida ham:
+  keyword/category bo'lmasa → getRecommendedProducts() chaqiriladi
+
+
+================================================================================
+3. RASM ORQALI QIDIRISH (IMAGE SEARCH)
+================================================================================
+
+Image search 2 bosqichdan iborat:
+  1) Rasmni serverga yuklash (upload) → imageUrl olish
+  2) imageUrl bilan mahsulotlarni qidirish (searchByImage)
+
+
+--------------------------------------------------------------------------------
+3.1. Rasm yuklash (upload)
+--------------------------------------------------------------------------------
+
+Fayl: src/services/imageService.js
+Metod: uploadImage(imageFile)
+
+URL:    POST https://api.market.sahiy.uz/api/v1/open-uploads/image
+Body:   FormData, field nomi: "file"
+Header: x-uuid = VITE_X_UUID
+
+Qo'shimcha:
+  - 1MB dan katta fayllar avtomatik compressImage() orqali siqiladi
+  - Maksimal hajm: 10MB
+  - Faqat image/* turlari qabul qilinadi
+
+Qaytish:
+  {
+    success: true,
+    imageUrl: "https://...",
+    data: "https://...",
+    raw: { ...server response... }
+  }
+
+imageUrl quyidagi joylardan olinadi (birinchi topilgani):
+  data.imageUrl | data.url | data.path | data.location | data.data
+
+
+--------------------------------------------------------------------------------
+3.2. Rasm bo'yicha qidirish (search)
+--------------------------------------------------------------------------------
+
+Fayl: src/services/imageService.js
+Metod: searchByImage({ imageUrl, page, pageSize, platform })
+
+Method: POST
+Path:   /open-purchase/product/image/query
+To'liq: {VITE_API_BASE_URL}/open-purchase/product/image/query
+
+Body (JSON):
+  {
+    "page": 1,
+    "page_size": 20,
+    "img": "https://yuklangan-rasm-url.jpg",
+    "platform": "1688"
+  }
+
+Validatsiya:
+  - imageUrl majburiy
+  - imageUrl "http" bilan boshlanishi kerak
+
+Xato handling:
+  - ret === 0 va msg "access token invalid" + platform=taobao
+    → avtomatik platform=1688 bilan qayta chaqiriladi
+  - ret === 0 (boshqa xato) → throw Error(msg)
+
+--------------------------------------------------------------------------------
+3.3. Response parse qilish
+--------------------------------------------------------------------------------
+
+API turli strukturalarda javob qaytarishi mumkin. Kod quyidagilarni tekshiradi:
+
+  response.data.items.item      ← eng ko'p ishlatiladi
+  response.data.item
+  response.items.item
+  response.item
+  response.data (array)
+  response (array)
+
+Keyin har bir item:
+  formatProductForCard(item)  → ProductCard uchun tayyor format
+
+Fayllar:
+  - SearchPage.jsx — yuqoridagi barcha variantlarni tekshiradi
+  - ProductSingle.jsx — extractImageSearchItems() helper ishlatadi
+
+
+--------------------------------------------------------------------------------
+3.4. React hook
+--------------------------------------------------------------------------------
+
+Fayl: src/hooks/useCameraSearch.js
+
+  uploadMutation  → imageService.uploadImage
+  searchMutation  → imageService.searchByImage
+
+  Flow:
+    handleFileSelect(file) → upload → uploadedImageUrl saqlanadi
+    startImageSearch(platform) → searchByImage({ imageUrl, page: 1, pageSize: 20 })
+
+
+--------------------------------------------------------------------------------
+3.5. Qaysi sahifalarda ishlatiladi
+--------------------------------------------------------------------------------
+
+A) SearchPage.jsx (/search)
+   URL parametrlar:
+     ?image={encodedImageUrl}&platform=1688
+
+   Flow:
+     1. Foydalanuvchi rasm tanlaydi → crop modal
+     2. imageService.uploadImage(croppedFile)
+     3. URL ga image=... yoziladi
+     4. useEffect imageUrl ni ko'radi → searchByImage(1) chaqiriladi
+     5. Pagination: loadMoreImageResults() → searchByImage(nextPage, append=true)
+     6. Cache: imageSearchCacheRef (platform|imageUrl|page)
+
+   pageSize: 20
+   imageUrl bo'lganda useInfiniteProducts o'chiriladi (enabled: !imageUrl)
+
+B) ProductSingle.jsx (/GoodsDetailView)
+   O'xshash mahsulotlar (Similar Products):
+     - Mahsulotning birinchi rasmi (primarySimilarImage) olinadi
+     - imageService.searchByImage({
+         imageUrl: primarySimilarImage,
+         page: 1,
+         pageSize: 8,
+         platform: product.platform || "1688"
+       })
+     - Joriy mahsulot o'zi filtrlanadi
+     - "Hammasi" → /search?image=...&platform=...
+
+   Photo search (header/gallery):
+     1. imageService.uploadImage(file)
+     2. navigate → /search?image=...
+
+C) Header komponentlari
+   - MobileHeader.jsx      → uploadImage
+   - DesktopHeader.jsx     → uploadImage
+   - SearchModal.jsx       → uploadImage
+
+D) Brands.jsx
+   - uploadImage (brend qidiruv uchun)
+
+E) useCameraSearch.js
+   - Umumiy kamera/rasm qidiruv hook'i
+
+
+================================================================================
+4. UMUMIY FLOW DIAGRAMMALARI
+================================================================================
+
+RECOMMENDATION:
+  UI (Home, Cart, ...)
+    → useRecommendedProducts / useInfiniteProducts
+      → productService.getRecommendedProducts()
+        → GET /purchase/recommend/item
+          → formatProductForCard()
+            → ProductCard
+
+IMAGE SEARCH:
+  UI (Search, Header, Product detail)
+    → imageService.uploadImage(file)
+      → POST market API /open-uploads/image
+        → imageUrl
+          → imageService.searchByImage({ img: imageUrl, ... })
+            → POST /open-purchase/product/image/query
+              → formatProductForCard()
+                → ProductCard / SimilarProductMobileCard
+
+
+================================================================================
+5. FORMATLASH (formatProductForCard)
+================================================================================
+
+Fayl: src/utils/productHelpers.js
+
+Recommendation API dan kelgan xom item:
+  - CNY narx → convertCnyToUzs() → smartRoundPrice()
+  - id: num_iid | item_id | id | hash fallback
+  - pic_url, title, detail_url, platform va boshqalar birlashtiriladi
+
+DIQQAT:
+  - productService.getRecommendedProducts allaqachon formatlaydi
+  - Hook'larda (useInfiniteSearch select) qayta formatProductForCard
+    chaqirilmasligi kerak — narx ikki marta konvert bo'lib ketadi (×rate²)
+
+Image search:
+  - SearchPage va ProductSingle formatProductForCard ni o'zlari chaqiradi
+  - chunki imageService.searchByImage xom response qaytaradi
+
+
+================================================================================
+6. PLATFORM VA FALLBACK
+================================================================================
+
+Default platform: "1688"
+
+Taobao token xatosi:
+  - Recommendation: productService → 1688 ga qayta urinadi
+  - Image search:   imageService   → 1688 ga qayta urinadi
+
+Pagination:
+  - 1688 sahifalari ba'zan 20 tadan kam item qaytaradi (19, 18...)
+  - Shuning uchun "items.length === pageSize" emas,
+    "items.length > 0" bo'lsa keyingi sahifa bor deb olinadi
+
+
+================================================================================
+7. TEZKOR REFERENS — CURL MISOLLARI
+================================================================================
+
+Tavsiya:
+  curl -G "https://api.sahiy.uz/api/client/purchase/recommend/item" \
+    -H "Content-Type: application/json" \
+    -H "x-uuid: YOUR_VITE_X_UUID" \
+    --data-urlencode "page=1" \
+    --data-urlencode "page_size=20" \
+    --data-urlencode "platform=1688"
+
+Rasm qidiruv (imageUrl allaqachon mavjud bo'lishi kerak):
+  curl -X POST "https://api.sahiy.uz/api/client/open-purchase/product/image/query" \
+    -H "Content-Type: application/json" \
+    -H "x-uuid: YOUR_VITE_X_UUID" \
+    -d '{
+      "page": 1,
+      "page_size": 20,
+      "img": "https://example.com/uploaded-image.jpg",
+      "platform": "1688"
+    }'
+
+Rasm yuklash:
+  curl -X POST "https://api.market.sahiy.uz/api/v1/open-uploads/image" \
+    -H "x-uuid: YOUR_VITE_X_UUID" \
+    -F "file=@/path/to/image.jpg"
+
+
+================================================================================
+8. ASOSIY FAYLLAR RO'YXATI
+================================================================================
+
+API client:
+  src/api/index.js
+
+Servislar:
+  src/services/productService.js   — getRecommendedProducts
+  src/services/imageService.js     — uploadImage, searchByImage
+
+Hook'lar:
+  src/hooks/queries/useProducts.js
+  src/hooks/queries/useInfiniteProducts.js
+  src/hooks/useCameraSearch.js
+
+Util:
+  src/utils/productHelpers.js      — formatProductForCard
+  src/utils/priceUtils.js          — convertCnyToUzs, updateRate
+
+Sahifalar:
+  src/pages/Home.jsx
+  src/pages/SearchPage.jsx
+  src/pages/ProductSingle.jsx
+  src/pages/Cart.jsx
+  src/pages/Saved.jsx
+  src/pages/AllProducts.jsx
+
+================================================================================
+OXIRI
+================================================================================
