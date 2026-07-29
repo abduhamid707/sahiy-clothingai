@@ -20,12 +20,9 @@ export interface CameraTarget {
 const SNAPSHOT_PATHS = [
   '/ISAPI/Streaming/channels/101/picture',
   '/ISAPI/Streaming/channels/102/picture',
-  '/onvif/snapshot',
-  '/cgi-bin/snapshot.cgi',
-  '/snapshot.jpg',
 ];
 
-const REQUEST_TIMEOUT_MS = 8000;
+const REQUEST_TIMEOUT_MS = 2000;
 
 /* ------------------------------------------------------------------ *
  * URL parsing

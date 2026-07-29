@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   View, Text, StyleSheet, Pressable, Dimensions,
   Image, Animated, Easing, ScrollView, TouchableOpacity,
-  Modal, TextInput
+  Modal, TextInput, ActivityIndicator
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -522,9 +522,14 @@ export default function StartScreen() {
         </View>
       )}
 
-      {/* Flash */}
-      {countdown === 0 && (
-        <View style={[StyleSheet.absoluteFillObject, styles.flash, { zIndex: 60, elevation: 60 }]} pointerEvents="none" />
+      {/* Rasm olinayotganda aylanadigan yuklanish ekrani (Circular Spinner) */}
+      {countdown === 0 && !capturedPhotoUri && (
+        <View style={[StyleSheet.absoluteFillObject, styles.loadingOverlay, { zIndex: 60, elevation: 60 }]} pointerEvents="none">
+          <View style={styles.loadingBox}>
+            <ActivityIndicator size="large" color={GOLD.mid} />
+            <Text style={styles.loadingText}>{t('start.capturing') || 'Suratga olinmoqda...'}</Text>
+          </View>
+        </View>
       )}
 
       {/* Xatolik xabari */}
@@ -734,8 +739,33 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     elevation: 8,
   },
-  countNum: { color: '#0A2937', fontSize: 52, fontWeight: '900' },
-  flash: { backgroundColor: 'rgba(255,255,255,0.92)' },
+  loadingOverlay: {
+    backgroundColor: 'rgba(6, 24, 38, 0.85)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  loadingBox: {
+    backgroundColor: '#0A2840',
+    paddingHorizontal: 32,
+    paddingVertical: 24,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(212, 175, 55, 0.35)',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.4,
+    shadowRadius: 12,
+    elevation: 10,
+  },
+  loadingText: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '700',
+    letterSpacing: 0.3,
+  },
 
   // Xatolik xabari
   errorToast: {
