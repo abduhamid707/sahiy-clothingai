@@ -182,13 +182,25 @@ export default function StartScreen() {
 
   const capturePhoto = async () => {
     try {
-      const uri = useRtspCamera ? await captureFromRtsp() : await captureFromDeviceCamera();
+      let uri = '';
+      if (useRtspCamera) {
+        try {
+          uri = await captureFromRtsp();
+        } catch (rtspErr: any) {
+          console.warn('[Camera] RTSP camera capture failed, falling back to device camera:', rtspErr);
+          if (deviceCameraRef.current) {
+            uri = await captureFromDeviceCamera();
+          } else {
+            throw rtspErr;
+          }
+        }
+      } else {
+        uri = await captureFromDeviceCamera();
+      }
       setCaptureError(null);
       setCapturedPhotoUri(uri);
     } catch (e: any) {
       console.error('Capture photo failed:', e);
-      // Muhim: xato bo'lsa ham holatni tozalaymiz, aks holda ekran
-      // oq "flash" holatida qotib qoladi.
       setCaptureError(e?.message || t('start.errCaptureGeneric'));
       setIsCapturing(false);
       setCountdown(null);
@@ -219,7 +231,7 @@ export default function StartScreen() {
     <View style={styles.container}>
       {/* Hidden RTSP / Camera for taking photos without preview */}
       <View style={{ position: 'absolute', opacity: 0.01, width: 1, height: 1 }}>
-        {useRtspCamera ? (
+        {useRtspCamera && (
           <ExpoRtspPlayerView
             ref={rtspPlayerRef}
             streamUrl={streamUrl}
@@ -229,12 +241,11 @@ export default function StartScreen() {
             onGestureOrSoundTrigger={handleGestureOrSoundTrigger}
             style={{ width: 100, height: 100 }}
           />
-        ) : (
-          <LocalCameraSection
-            facing={deviceCameraFacing}
-            deviceCameraRef={deviceCameraRef}
-          />
         )}
+        <LocalCameraSection
+          facing={deviceCameraFacing}
+          deviceCameraRef={deviceCameraRef}
+        />
       </View>
 
       <LinearGradient
