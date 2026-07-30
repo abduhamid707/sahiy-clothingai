@@ -78,13 +78,13 @@ export const useAppStore = create<AppState>((set, get) => ({
   sessionId: null,
 
   // Default values from .env fallback
-  cameraIp: process.env.EXPO_PUBLIC_CAMERA_IP || '192.168.68.64',
+  cameraIp: process.env.EXPO_PUBLIC_CAMERA_IP || '192.168.1.64',
   cameraUser: process.env.EXPO_PUBLIC_CAMERA_USER || 'admin',
   cameraPassword: process.env.EXPO_PUBLIC_CAMERA_PASSWORD || 'Sahiyai2026',
   useRtspCamera: true,
   deviceCameraFacing: 'back',
   cameraResizeMode: 'zoom',
-  cameraCustomUrl: 'rtsp://admin:Sahiyai2026@192.168.68.64:554/Streaming/Channels/102',
+  cameraCustomUrl: 'rtsp://admin:Sahiyai2026@192.168.1.64:554/Streaming/Channels/102',
   styleComplexityLevel: 'v2',
   clapCaptureEnabled: false,
   motionCaptureEnabled: true,
@@ -194,14 +194,16 @@ export const useAppStore = create<AppState>((set, get) => ({
         const dataStr = await FileSystem.readAsStringAsync(SETTINGS_FILE);
         const data = JSON.parse(dataStr);
         if (data.cameraIp) {
+          const rawIp = data.cameraIp === '192.168.68.64' ? '192.168.1.64' : data.cameraIp;
+          const rawUrl = (data.cameraCustomUrl || '').replace('192.168.68.64', '192.168.1.64');
           set({
-            cameraIp: data.cameraIp,
+            cameraIp: rawIp,
             cameraUser: data.cameraUser || get().cameraUser,
             cameraPassword: data.cameraPassword || get().cameraPassword,
             useRtspCamera: data.useRtspCamera !== undefined ? data.useRtspCamera : true,
             deviceCameraFacing: data.deviceCameraFacing || 'back',
             cameraResizeMode: data.cameraResizeMode || 'zoom',
-            cameraCustomUrl: data.cameraCustomUrl !== undefined ? data.cameraCustomUrl : 'rtsp://admin:Sahiyai2026@192.168.68.64:554/Streaming/Channels/102',
+            cameraCustomUrl: rawUrl || 'rtsp://admin:Sahiyai2026@192.168.1.64:554/Streaming/Channels/102',
             clapCaptureEnabled: data.clapCaptureEnabled !== undefined ? data.clapCaptureEnabled : false,
             motionCaptureEnabled: data.motionCaptureEnabled !== undefined ? data.motionCaptureEnabled : true,
           });
